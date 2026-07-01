@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Provenance Guard — Analytics Dashboard</title>
+    <!-- Modern Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(17, 24, 39, 0.6);
+            --card-border: rgba(255, 255, 255, 0.07);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --primary: #6366f1; /* Neon Indigo */
+            --success: #10b981; /* Neon Emerald */
+            --warning: #f59e0b; /* Neon Amber */
+            --danger: #ec4899;  /* Neon Rose */
+            --font-main: 'Plus Jakarta Sans', sans-serif;
+            --font-title: 'Outfit', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(236, 72, 153, 0.1) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Header block */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 1.5rem;
+        }
+
+        .header-title h1 {
+            font-family: var(--font-title);
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 30%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.03em;
+        }
+
+        .header-title p {
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+            font-size: 1rem;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-family: var(--font-main);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+            filter: brightness(1.1);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: none;
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: none;
+        }
+
+        /* Metrics grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .metric-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--primary);
+            opacity: 0.5;
+        }
+
+        .metric-card.human::before { background: var(--success); }
+        .metric-card.ai::before { background: var(--danger); }
+        .metric-card.uncertain::before { background: var(--warning); }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .metric-value {
+            font-family: var(--font-title);
+            font-size: 2.25rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        /* Charts block */
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(16px);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+
+        .panel-title {
+            font-family: var(--font-title);
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Logs table */
+        .logs-panel {
+            margin-top: 1rem;
+        }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            color: var(--text-secondary);
+            font-weight: 500;
+            font-size: 0.875rem;
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.9375rem;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-human {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .badge-ai {
+            background: rgba(236, 72, 153, 0.15);
+            color: var(--danger);
+            border: 1px solid rgba(236, 72, 153, 0.3);
+        }
+
+        .badge-uncertain {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .badge-status {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .badge-review {
+            background: rgba(99, 102, 241, 0.15);
+            color: #818cf8;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes pulse-border {
+            0% { border-color: rgba(99, 102, 241, 0.3); }
+            50% { border-color: rgba(99, 102, 241, 0.8); }
+            100% { border-color: rgba(99, 102, 241, 0.3); }
+        }
+
+        .text-mono {
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        /* Modal styling */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(11, 15, 25, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #111827;
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            width: 90%;
+            max-width: 500px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        .modal-header {
+            font-family: var(--font-title);
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .modal-body {
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            max-height: 250px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 1rem;
+            border-radius: 8px;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .modal-close:hover {
+            color: var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-title">
+                <h1>Provenance Guard</h1>
+                <p>Creative attribution verification & trust dashboard</p>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="fetchData()">Refresh Metrics</button>
+            </div>
+        </header>
+
+        <!-- Metrics cards row -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <span class="metric-label">Total Submissions</span>
+                <div class="metric-value" id="val-total">0</div>
+            </div>
+            <div class="metric-card human">
+                <span class="metric-label">Human Expression</span>
+                <div class="metric-value" id="val-human">0</div>
+            </div>
+            <div class="metric-card ai">
+                <span class="metric-label">AI Generated</span>
+                <div class="metric-value" id="val-ai">0</div>
+            </div>
+            <div class="metric-card uncertain">
+                <span class="metric-label">Uncertain / Mixed</span>
+                <div class="metric-value" id="val-uncertain">0</div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Creator Appeals</span>
+                <div class="metric-value" id="val-appeals">0</div>
+            </div>
+            <div class="metric-card">
+                <span class="metric-label">Verified Creators</span>
+                <div class="metric-value" id="val-verified">0</div>
+            </div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="charts-row">
+            <div class="panel">
+                <div class="panel-title">Attribution Mix</div>
+                <div class="chart-container">
+                    <canvas id="mixChart"></canvas>
+                </div>
+            </div>
+            <div class="panel">
+                <div class="panel-title">Detection Pipeline Performance</div>
+                <div class="chart-container">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Audit log row -->
+        <div class="panel logs-panel">
+            <div class="panel-title">Attribution Audit Log</div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Submission ID</th>
+                            <th>Creator</th>
+                            <th>Attribution Classification</th>
+                            <th>Confidence</th>
+                            <th>Ensemble Details</th>
+                            <th>System Status</th>
+                            <th>Timestamp (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-tbody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-secondary);">Loading logs...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for viewing appeal reason -->
+    <div id="appealModal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+            <div class="modal-header">Creator Appeal Statement</div>
+            <div class="modal-body" id="modalAppealText">Reason text goes here...</div>
+            <button class="btn" style="width: 100%" onclick="closeModal()">Dismiss Review</button>
+        </div>
+    </div>
+
+    <script>
+        let mixChartInstance = null;
+        let radarChartInstance = null;
+
+        function showAppeal(reason) {
+            document.getElementById('modalAppealText').innerText = reason;
+            document.getElementById('appealModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('appealModal').style.display = 'none';
+        }
+
+        async function fetchData() {
+            try {
+                // Fetch stats
+                const statRes = await fetch('/api/analytics');
+                const stats = await statRes.json();
+                
+                // Fetch logs
+                const logRes = await fetch('/api/log');
+                const logs = await logRes.json();
+
+                // Update Cards
+                document.getElementById('val-total').innerText = stats.total_submissions;
+                document.getElementById('val-human').innerText = stats.classifications.human;
+                document.getElementById('val-ai').innerText = stats.classifications.ai;
+                document.getElementById('val-uncertain').innerText = stats.classifications.uncertain;
+                document.getElementById('val-appeals').innerText = stats.total_appeals;
+                document.getElementById('val-verified').innerText = stats.verified_creators;
+
+                // Update Audit Log Table
+                const tbody = document.getElementById('logs-tbody');
+                tbody.innerHTML = '';
+                
+                if (logs.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">No content decisions logged yet.</td></tr>`;
+                } else {
+                    logs.forEach(log => {
+                        let classBadge = '';
+                        if (log.classification === 'human') classBadge = `<span class="badge badge-human">Human</span>`;
+                        else if (log.classification === 'ai') classBadge = `<span class="badge badge-ai">AI</span>`;
+                        else classBadge = `<span class="badge badge-uncertain">Uncertain</span>`;
+
+                        let statusBadge = '';
+                        if (log.status === 'under review') {
+                            statusBadge = `<button class="badge badge-review" onclick="showAppeal('${log.appeal_reason.replace(/'/g, "\\'")}')" style="cursor: pointer;">Under Review</button>`;
+                        } else {
+                            statusBadge = `<span class="badge badge-status">Classified</span>`;
+                        }
+
+                        tbody.innerHTML += `
+                            <tr>
+                                <td class="text-mono" title="${log.id}">${log.id.substring(0, 8)}...</td>
+                                <td class="text-mono">${log.creator_id}</td>
+                                <td>${classBadge}</td>
+                                <td><strong>${Math.round(log.confidence_score * 100)}%</strong></td>
+                                <td class="text-mono" style="font-size: 0.8rem;">
+                                    LLM: ${Math.round(log.llm_score*100)}% | 
+                                    Stylo: ${Math.round(log.stylometric_score*100)}% | 
+                                    Cplx: ${Math.round(log.complexity_score*100)}%
+                                </td>
+                                <td>${statusBadge}</td>
+                                <td>${log.created_at.replace('T', ' ').substring(0, 19)}</td>
+                            </tr>
+                        `;
+                    });
+                }
+
+                // Render Mix Chart
+                if (mixChartInstance) mixChartInstance.destroy();
+                const mixCtx = document.getElementById('mixChart').getContext('2d');
+                mixChartInstance = new Chart(mixCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Human', 'AI', 'Uncertain'],
+                        datasets: [{
+                            data: [stats.classifications.human, stats.classifications.ai, stats.classifications.uncertain],
+                            backgroundColor: ['#10b981', '#ec4899', '#f59e0b'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: '#9ca3af', font: { family: 'Plus Jakarta Sans' } }
+                            }
+                        }
+                    }
+                });
+
+                // Calculate average signal scores across logs to render Radar Chart
+                let avgLLM = 0, avgStylo = 0, avgCplx = 0;
+                if (logs.length > 0) {
+                    logs.forEach(log => {
+                        avgLLM += log.llm_score;
+                        avgStylo += log.stylometric_score;
+                        avgCplx += log.complexity_score;
+                    });
+                    avgLLM /= logs.length;
+                    avgStylo /= logs.length;
+                    avgCplx /= logs.length;
+                }
+
+                if (radarChartInstance) radarChartInstance.destroy();
+                const radarCtx = document.getElementById('radarChart').getContext('2d');
+                radarChartInstance = new Chart(radarCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Llama-3.3 LLM Signal', 'Stylometric Heuristics', 'Readability & Complexity'],
+                        datasets: [{
+                            label: 'Average Confidence Signature',
+                            data: [avgLLM * 100, avgStylo * 100, avgCplx * 100],
+                            backgroundColor: ['rgba(99, 102, 241, 0.6)', 'rgba(16, 185, 129, 0.6)', 'rgba(245, 158, 11, 0.6)'],
+                            borderColor: ['#6366f1', '#10b981', '#f59e0b'],
+                            borderWidth: 1.5,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                min: 0,
+                                max: 100,
+                                ticks: { color: '#9ca3af' },
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                            },
+                            x: {
+                                ticks: { color: '#9ca3af' },
+                                grid: { display: false }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+
+            } catch (err) {
+                console.error("Error fetching stats:", err);
+            }
+        }
+
+        // Run fetch on load
+        window.addEventListener('DOMContentLoaded', fetchData);
+    </script>
+</body>
+</html>
